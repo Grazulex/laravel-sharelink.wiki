@@ -1,0 +1,265 @@
+# Configuration
+
+Publish the configuration file to customize the package behavior:
+
+```bash
+php artisan vendor:publish --tag=sharelink-config
+```
+
+This creates `config/sharelink.php` with all configurable options.
+
+## Routes and Middleware
+
+### Basic configuration
+```php
+'route' => [
+    'prefix' => 'share',                    // URLs: /share/{token}
+    'middleware' => [
+        \Grazulex\ShareLink\Http\Middleware\EnsureShareLinkIsValid::class,
+    ],
+],
+```
+
+### Custom middleware
+```php
+'route' => [
+    'middleware' => [
+        'web',
+        'throttle:60,1',                    // General rate limiting
+        \Grazulex\ShareLink\Http\Middleware\EnsureShareLinkIsValid::class,
+    ],
+],
+```
+
+## Management Endpoints
+
+```php
+'management' => [
+    'enabled' => env('SHARELINK_MANAGEMENT_ENABLED', true),
+    'middleware' => [
+        'web',
+        'auth',                             // Authentication required
+    ],
+    'gate' => env('SHARELINK_MANAGEMENT_GATE', null), // Optional gate
+],
+```
+
+### Define a gate for authorization
+```php
+// AppServiceProvider
+use Illuminate\Support\Facades\Gate;
+use Grazulex\ShareLink\Models\ShareLink;
+
+Gate::define('manage-sharelinks', function ($user, ShareLink $link) {
+    return $user->id === $link->created_by || $user->hasRole('admin');
+});
+```
+
+## Laravel Signed URLs
+
+```php
+'signed' => [
+    'enabled' => env('SHARELINK_SIGNED_ENABLED', true),   // Enable helpers
+    'required' => env('SHARELINK_SIGNED_REQUIRED', false), // Force usage
+    'ttl' => env('SHARELINK_SIGNED_TTL', 15),             // Default minutes
+],
+```
+
+### Usage
+```php
+// Temporary signed URL (30 minutes)
+$signedUrl = app(ShareLinkManager::class)->signedUrl($link, 30);
+
+// Forced access with signature if required=true
+// GET /share/{token}?expires=...&signature=...
+```
+
+## Limits and Security
+
+### Per-token rate limiting
+```php
+'limits' => [
+    'rate' => [
+        'enabled' => env('SHARELINK_RATE_ENABLED', false),
+        'max' => env('SHARELINK_RATE_MAX', 60),           // Max requests
+        'decay' => env('SHARELINK_RATE_DECAY', 60),       // Period in seconds
+    ],
+],
+```
+
+### Password throttling
+```php
+'limits' => [
+    'password' => [
+        'enabled' => env('SHARELINK_PASSWORD_LIMIT_ENABLED', true),
+        'max' => env('SHARELINK_PASSWORD_LIMIT_MAX', 5),      // Max attempts
+        'decay' => env('SHARELINK_PASSWORD_LIMIT_DECAY', 600), // 10 minutes
+    ],
+],
+```
+
+### IP filtering
+```php
+'limits' => [
+    'ip' => [
+        'allow' => [],                      // Global whitelist
+        'deny' => ['192.168.1.100'],        // Global blacklist
+    ],
+],
+```
+
+#### Per-link overrides via metadata
+```php
+$link = ShareLink::create('/file.pdf')
+    ->metadata([
+        'ip_allow' => ['192.168.1.0/24'],  // Whitelist for this link
+        'ip_deny' => ['192.168.1.50'],     // Blacklist for this link
+    ])
+    ->generate();
+```
+
+## File Delivery
+
+### Basic configuration
+```php
+'delivery' => [
+    'x_sendfile' => env('SHARELINK_X_SENDFILE', false),
+    'x_accel_redirect' => env('SHARELINK_X_ACCEL_REDIRECT', null),
+],
+```
+
+### X-Sendfile (Apache/Lighttpd)
+```php
+'delivery' => [
+    'x_sendfile' => true,   // X-Sendfile headers instead of PHP streaming
+],
+```
+
+### X-Accel-Redirect (Nginx)
+```php
+'delivery' => [
+    'x_accel_redirect' => '/protected',  // Nginx internal location
+],
+```
+
+#### Corresponding Nginx configuration
+```nginx
+location /protected/ {
+    internal;
+    alias /path/to/files/;
+}
+```
+
+## Burn After Reading
+
+```php
+'burn' => [
+    'enabled' => env('SHARELINK_BURN_ENABLED', true),
+    'auto_max_clicks' => env('SHARELINK_BURN_AUTO_MAX_CLICKS', true),
+    'strategy' => env('SHARELINK_BURN_STRATEGY', 'revoke'), // 'revoke' or 'delete'
+    'flag_key' => env('SHARELINK_BURN_FLAG_KEY', 'burn_after_reading'),
+],
+```
+
+### Usage
+```php
+// Method 1: Dedicated helper
+$link = ShareLink::create('/file.pdf')->burnAfterReading()->generate();
+
+// Method 2: Click limit of 1
+$link = ShareLink::create('/file.pdf')->maxClicks(1)->generate();
+```
+
+## Automatic Cleanup (Scheduler)
+
+```php
+'schedule' => [
+    'prune' => [
+        'enabled' => env('SHARELINK_SCHEDULE_PRUNE', true),
+        'expression' => env('SHARELINK_SCHEDULE_PRUNE_EXPRESSION', '0 3 * * *'),
+        'description' => 'sharelink:prune',
+    ],
+],
+```
+
+### Manual command
+```bash
+# Clean expired and revoked links
+php artisan sharelink:prune
+
+# Clean only revoked links older than 7 days
+php artisan sharelink:prune --days=7
+```
+
+## Observability
+
+```php
+'observability' => [
+    'enabled' => env('SHARELINK_OBSERVABILITY_ENABLED', true),
+    'log' => env('SHARELINK_OBSERVABILITY_LOG', true),         // Laravel logs
+    'metrics' => env('SHARELINK_OBSERVABILITY_METRICS', false), // Metrics hooks
+],
+```
+
+### Generated logs
+```php
+// Events automatically logged (without PII)
+// - ShareLinkCreated
+// - ShareLinkAccessed  
+// - ShareLinkRevoked
+// - ShareLinkExpired
+```
+
+### Custom metrics
+```php
+// Implement MetricsSink for your monitoring systems
+use Grazulex\ShareLink\Contracts\MetricsSink;
+
+class PrometheusMetrics implements MetricsSink
+{
+    public function increment(string $metric, array $tags = []): void
+    {
+        // Your Prometheus/InfluxDB/etc. implementation
+    }
+}
+
+// Register in a service provider
+$this->app->bind(MetricsSink::class, PrometheusMetrics::class);
+```
+
+## Complete Environment Variables
+
+```bash
+# .env
+SHARELINK_MANAGEMENT_ENABLED=true
+SHARELINK_MANAGEMENT_GATE=manage-sharelinks
+
+SHARELINK_SIGNED_ENABLED=true
+SHARELINK_SIGNED_REQUIRED=false
+SHARELINK_SIGNED_TTL=15
+
+SHARELINK_RATE_ENABLED=false
+SHARELINK_RATE_MAX=60
+SHARELINK_RATE_DECAY=60
+
+SHARELINK_PASSWORD_LIMIT_ENABLED=true
+SHARELINK_PASSWORD_LIMIT_MAX=5
+SHARELINK_PASSWORD_LIMIT_DECAY=600
+
+SHARELINK_X_SENDFILE=false
+SHARELINK_X_ACCEL_REDIRECT=
+
+SHARELINK_BURN_ENABLED=true
+SHARELINK_BURN_AUTO_MAX_CLICKS=true
+SHARELINK_BURN_STRATEGY=revoke
+SHARELINK_BURN_FLAG_KEY=burn_after_reading
+
+SHARELINK_SCHEDULE_PRUNE=true
+SHARELINK_SCHEDULE_PRUNE_EXPRESSION="0 3 * * *"
+
+SHARELINK_OBSERVABILITY_ENABLED=true
+SHARELINK_OBSERVABILITY_LOG=true
+SHARELINK_OBSERVABILITY_METRICS=false
+```
+
+> **Next steps:** See [[Security]] for security best practices or [[API]] for advanced usage.
