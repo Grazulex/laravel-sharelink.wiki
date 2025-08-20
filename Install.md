@@ -21,7 +21,29 @@ php artisan vendor:publish --tag=sharelink-config
 
 This creates the `config/sharelink.php` file with all configuration options.
 
-### 2. Publish and run migrations
+### 2. Configure User Tracking (optional)
+
+**Since v1.0.1**, user tracking is disabled by default for maximum compatibility. If you want to track which user created each share link, configure it before running migrations:
+
+```bash
+# For standard Laravel with bigint user IDs
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=bigint
+
+# For UUID-based user systems
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=uuid
+SHARELINK_ADD_FOREIGN_KEY=false  # Optional: disable FK if needed
+
+# For ULID-based user systems
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=ulid
+
+# Or keep it disabled (default)
+SHARELINK_USER_TRACKING_ENABLED=false
+```
+
+### 3. Publish and run migrations
 ```bash
 php artisan vendor:publish --tag=sharelink-migrations
 php artisan migrate
@@ -39,8 +61,10 @@ The migration creates the `share_links` table with columns:
 - `last_ip` (string 45 characters for IPv6)
 - `revoked_at` (nullable timestamp)
 - `metadata` (nullable JSON)
-- `created_by` (foreign key to users, nullable)
+- `created_by` (optional, only when user tracking is enabled)
 - `created_at`, `updated_at`
+
+> **Note**: The `created_by` column is only created when user tracking is enabled via `SHARELINK_USER_TRACKING_ENABLED=true`. The column type (bigint, uuid, char) adapts to your configuration.
 
 ### 3. Configure scheduler (optional)
 
@@ -63,6 +87,12 @@ To customize or disable:
 Add these variables to your `.env` if needed:
 
 ```bash
+# User tracking (since v1.0.1)
+SHARELINK_USER_TRACKING_ENABLED=false
+SHARELINK_USER_ID_TYPE=bigint  # Options: bigint, uuid, ulid
+SHARELINK_USER_TABLE=users
+SHARELINK_ADD_FOREIGN_KEY=true
+
 # Link management
 SHARELINK_MANAGEMENT_ENABLED=true
 SHARELINK_MANAGEMENT_GATE=manage-sharelinks

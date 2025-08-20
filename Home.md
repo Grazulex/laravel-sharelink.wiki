@@ -6,7 +6,9 @@
 - **PHP:** 8.3+
 
 **Quick links**
-- [[Install]] · [[Configuration]] · [[Quickstart]] · [[Endpoints]] · [[API]] · [[Security]] · [[Events]] · [[CLI]]
+- [[Install]] · [[Configuration]] · [[Quickstart]] · [[Endpoints]] · [[API]] · [[Security]] · [[Events]] · [[CLI]] · [[Migration Issues]]
+
+> **⚡ Latest Update (v1.1.0)**: Fixed migration compatibility with UUID/ULID user systems. User tracking is now configurable and disabled by default for maximum compatibility. See [[Migration Issues]] for details.
 
 ## Key Features
 

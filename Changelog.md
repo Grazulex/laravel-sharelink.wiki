@@ -2,62 +2,42 @@
 
 All notable changes to Laravel ShareLink are documented here following [Semantic Versioning](https://semver.org/).
 
-## [v1.2.0] - 2024-01-14 - Security & Limits Enhancement
+## [v1.1.0] - 2025-08-20 - Migration Fix
+
+### Fixed
+- **Foreign Key Constraint Issue (#3)**: Fixed migration failure when users table uses non-bigint primary keys (UUIDs, ULIDs, etc.)
 
 ### Added
-- **Signed URLs**: Optional Laravel signed route support with helper methods and middleware validation
-- **Rate Limiting**: Per-token + IP rate limiting with configurable thresholds and decay periods
-- **Password Throttling**: Brute force protection with configurable attempt limits and lockout periods
-- **IP Access Control**: Global and per-link IP allow/deny lists supporting IPv4/IPv6 CIDR notation
-- **Burn After Reading**: Automatic link destruction after first access with configurable strategies
-- **Scheduled Pruning**: Automatic scheduler integration for `sharelink:prune` command
-- **Enhanced CLI**: Extended commands with batch operations and filtering options
+- **Flexible User Tracking Configuration**: New configuration options for user tracking compatibility
+  - `user_tracking.enabled`: Enable/disable user tracking entirely (default: false)
+  - `user_tracking.user_id_type`: Support for bigint, uuid, ulid ID types
+  - `user_tracking.user_table`: Customizable user table name
+  - `user_tracking.add_foreign_key`: Control foreign key constraint creation
 
-### Security
-- Added cryptographic signature validation for tamper-proof URLs
-- Implemented comprehensive IP filtering with subnet support
-- Added password attempt rate limiting to prevent brute force attacks
-- Enhanced audit trail with detailed access logging
+### Changed
+- **User tracking is now disabled by default** for maximum backward compatibility
+- Migration now dynamically handles different user ID types
+- ShareLink model now conditionally includes user tracking features
 
-### Configuration
-- New `signed` configuration section for URL signing
-- Extended `limits` configuration for rate limiting and IP filtering
-- New `burn` configuration for burn-after-reading behavior
-- Added scheduler configuration options
+### Configuration Examples
+```env
+# Standard Laravel with bigint IDs
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=bigint
 
-### Dependencies
-- Maintained Laravel 11.x and 12.x compatibility
-- Updated minimum PHP requirement verification
-- Enhanced testing coverage for security features
+# UUID-based applications
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=uuid
 
-## [v1.1.0] - 2024-01-10 - Delivery & API Polish
+# Disable tracking completely (default)
+SHARELINK_USER_TRACKING_ENABLED=false
+```
 
-### Added
-- **Storage Streaming**: Efficient file delivery with proper HTTP headers and Content-Length
-- **HTTP Range Support**: Partial content delivery for large files and media streaming
-- **X-Sendfile Support**: High-performance file delivery via X-Sendfile and X-Accel-Redirect headers
-- **JSON API Resources**: Comprehensive JSON API with ShareLinkResource transformation
-- **Content Negotiation**: Smart response format based on Accept headers (file vs JSON)
-- **Management Endpoints**: RESTful endpoints for link revocation and expiration extension
+### Backward Compatibility
+- 100% backward compatible - existing installations continue working unchanged
+- No breaking changes to existing APIs or functionality
 
-### Enhanced
-- Improved file delivery performance with streaming
-- Better error handling with standardized JSON responses
-- Enhanced middleware pipeline with comprehensive validation
-- Expanded test coverage for file delivery scenarios
-
-### API Changes
-- Added `POST /share/{token}/revoke` management endpoint
-- Added `POST /share/{token}/extend` management endpoint  
-- Enhanced `GET /share/{token}` with JSON response option
-- Standardized error response format across all endpoints
-
-### Configuration
-- New `management` configuration section for admin endpoints
-- Enhanced `delivery` configuration for file serving options
-- Added middleware configuration options
-
-## [v1.0.0] - 2024-01-05 - Initial Release (MVP)
+## [v1.0.0] - 2024-01-05 - Initial Release
 
 ### Added
 - **Core Models**: ShareLink Eloquent model with comprehensive migration
@@ -66,7 +46,7 @@ All notable changes to Laravel ShareLink are documented here following [Semantic
 - **Web Controller**: HTTP endpoint for secure file/resource access
 - **Event System**: Complete event lifecycle (Created, Accessed, Revoked, Expired)
 - **CLI Commands**: Artisan commands for link management and maintenance
-- **Testing Suite**: Comprehensive Pest test suite with feature and unit tests
+- **Testing Suite**: Comprehensive test suite with feature and unit tests
 
 ### Features
 - Secure token generation with high entropy (32 characters, base62)
@@ -80,9 +60,8 @@ All notable changes to Laravel ShareLink are documented here following [Semantic
 ### Developer Experience
 - **Code Quality**: PHPStan Level 9 static analysis
 - **Code Style**: Laravel Pint formatting with PSR-12 compliance
-- **Refactoring**: Rector integration for automated code improvements
-- **Testing**: Pest framework with extensive coverage
-- **Documentation**: Comprehensive README and inline documentation
+- **Testing**: Comprehensive test framework coverage
+- **Documentation**: Complete README and inline documentation
 
 ### Architecture
 - Service-oriented design with dependency injection
@@ -105,89 +84,37 @@ All notable changes to Laravel ShareLink are documented here following [Semantic
 - Pruning configuration for automatic cleanup
 - Event configuration for audit and monitoring
 
-## Version Compatibility Matrix
+## Version Compatibility
 
 | Laravel ShareLink | Laravel | PHP | Status |
 |-------------------|---------|-----|--------|
-| v1.2.x | 11.x, 12.x | 8.3+ | Current |
-| v1.1.x | 11.x, 12.x | 8.3+ | Security fixes only |
-| v1.0.x | 11.x, 12.x | 8.3+ | End of life |
+| v1.1.x | 11.x, 12.x | 8.3+ | Current |
+| v1.0.x | 11.x, 12.x | 8.3+ | Maintenance |
 
-## Upgrade Guides
-
-### Upgrading to v1.2.0 from v1.1.x
-
-#### Configuration Changes
-Add new configuration sections to your published config:
-
-```php
-// config/sharelink.php
-
-// Add signed URL configuration
-'signed' => [
-    'enabled' => env('SHARELINK_SIGNED_ENABLED', true),
-    'required' => env('SHARELINK_SIGNED_REQUIRED', false),
-    'ttl' => env('SHARELINK_SIGNED_TTL', 15),
-],
-
-// Add limits configuration
-'limits' => [
-    'rate' => [
-        'enabled' => env('SHARELINK_RATE_LIMIT_ENABLED', true),
-        'max' => env('SHARELINK_RATE_LIMIT_MAX', 60),
-        'decay' => env('SHARELINK_RATE_LIMIT_DECAY', 60),
-    ],
-    'password' => [
-        'enabled' => env('SHARELINK_PASSWORD_THROTTLE_ENABLED', true),
-        'max' => env('SHARELINK_PASSWORD_THROTTLE_MAX', 5),
-        'decay' => env('SHARELINK_PASSWORD_THROTTLE_DECAY', 600),
-    ],
-    'ip' => [
-        'allow' => [],
-        'deny' => [],
-    ],
-],
-
-// Add burn after reading configuration
-'burn' => [
-    'enabled' => env('SHARELINK_BURN_ENABLED', true),
-    'auto_max_clicks' => env('SHARELINK_BURN_AUTO_MAX_CLICKS', true),
-    'strategy' => env('SHARELINK_BURN_STRATEGY', 'revoke'),
-    'flag_key' => 'burn_after_reading',
-],
-```
-
-#### Environment Variables
-Add recommended environment variables:
-
-```bash
-# .env
-SHARELINK_SIGNED_ENABLED=true
-SHARELINK_RATE_LIMIT_ENABLED=true
-SHARELINK_PASSWORD_THROTTLE_ENABLED=true
-SHARELINK_BURN_ENABLED=true
-```
-
-#### Breaking Changes
-- None - all changes are backward compatible
+## Upgrade Guide
 
 ### Upgrading to v1.1.0 from v1.0.x
 
-#### Configuration Changes
-Add management endpoints configuration:
+#### Configuration Changes (Optional)
+If you want to enable user tracking, add to your `.env`:
 
-```php
-// config/sharelink.php
-'management' => [
-    'enabled' => env('SHARELINK_MANAGEMENT_ENABLED', false),
-    'middleware' => ['auth'],
-],
+```env
+# Enable user tracking
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=bigint  # or uuid, ulid based on your users table
+
+# Optional: customize user table or foreign key behavior
+SHARELINK_USER_TABLE=users
+SHARELINK_ADD_FOREIGN_KEY=true
 ```
 
-#### New Features Available
-- Management endpoints require explicit enabling for security
-- JSON API responses available via Accept header
-- Enhanced file delivery with streaming and range support
+#### Migration Compatibility
+- **No action required for existing installations** - user tracking is disabled by default
+- **Fresh installations** can configure user tracking before running migrations
+- **UUID/ULID projects** can now enable user tracking without migration errors
+
+#### Breaking Changes
+- None - all changes are backward compatible
 
 ## Contributing
 
@@ -199,10 +126,10 @@ We welcome contributions! Please see our [Contributing Guide](https://github.com
 - Provide minimal reproduction examples when possible
 
 ### Security Vulnerabilities
-Please report security vulnerabilities privately to [security@example.com](mailto:security@example.com).
+Please report security vulnerabilities privately via GitHub Security Advisories.
 
 ## License
 
 Laravel ShareLink is open-source software licensed under the [MIT License](https://github.com/Grazulex/laravel-sharelink/blob/main/LICENSE).
 
-> **Next steps:** See [[Version Matrix]] for detailed compatibility information or [[Install]] to get started.
+> **Next steps:** See [[Install]] to get started or [[Configuration]] for setup options.

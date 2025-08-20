@@ -5,6 +5,7 @@
 - [[Install]] - Installation and setup
 - [[Quickstart]] - Basic usage examples
 - [[Configuration]] - Detailed configuration
+- [[Migration Issues]] - Common migration problems and solutions
 
 ### 📚 Usage Guide  
 - [[API]] - Complete API reference
@@ -25,6 +26,6 @@
 
 ---
 
-**Current Version**: v1.2.x  
+**Current Version**: v1.1.0  
 **Laravel**: 11.x, 12.x  
 **PHP**: 8.3+

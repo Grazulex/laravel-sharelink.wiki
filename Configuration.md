@@ -55,6 +55,58 @@ Gate::define('manage-sharelinks', function ($user, ShareLink $link) {
 });
 ```
 
+## User Tracking
+
+**Since v1.0.1**, user tracking is configurable and disabled by default for maximum compatibility.
+
+```php
+'user_tracking' => [
+    'enabled' => env('SHARELINK_USER_TRACKING_ENABLED', false),
+    'user_id_type' => env('SHARELINK_USER_ID_TYPE', 'bigint'),
+    'user_table' => env('SHARELINK_USER_TABLE', 'users'),
+    'add_foreign_key' => env('SHARELINK_ADD_FOREIGN_KEY', true),
+],
+```
+
+### Configuration Options
+
+- **`enabled`**: Enable/disable user tracking completely
+- **`user_id_type`**: Type of user ID column (`bigint`, `uuid`, `ulid`)
+- **`user_table`**: Name of the users table (default: `users`)
+- **`add_foreign_key`**: Whether to add foreign key constraint
+
+### Examples
+
+**Standard Laravel with bigint IDs:**
+```env
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=bigint
+```
+
+**UUID-based applications:**
+```env
+SHARELINK_USER_TRACKING_ENABLED=true
+SHARELINK_USER_ID_TYPE=uuid
+SHARELINK_ADD_FOREIGN_KEY=false  # Optional if FK issues
+```
+
+**Completely disabled (default):**
+```env
+SHARELINK_USER_TRACKING_ENABLED=false
+```
+
+### Model Behavior
+
+When user tracking is enabled:
+- `created_by` is automatically included in fillable attributes
+- `createdBy()` relationship is available
+- Foreign key constraint is optionally created
+
+When disabled:
+- No `created_by` column in database
+- `createdBy()` relationship returns `null`
+- 100% backward compatible behavior
+
 ## Laravel Signed URLs
 
 ```php
@@ -231,13 +283,23 @@ $this->app->bind(MetricsSink::class, PrometheusMetrics::class);
 
 ```bash
 # .env
+
+# User tracking (since v1.0.1)
+SHARELINK_USER_TRACKING_ENABLED=false
+SHARELINK_USER_ID_TYPE=bigint  # Options: bigint, uuid, ulid
+SHARELINK_USER_TABLE=users
+SHARELINK_ADD_FOREIGN_KEY=true
+
+# Management endpoints
 SHARELINK_MANAGEMENT_ENABLED=true
 SHARELINK_MANAGEMENT_GATE=manage-sharelinks
 
+# Signed URLs
 SHARELINK_SIGNED_ENABLED=true
 SHARELINK_SIGNED_REQUIRED=false
 SHARELINK_SIGNED_TTL=15
 
+# Rate limiting and security
 SHARELINK_RATE_ENABLED=false
 SHARELINK_RATE_MAX=60
 SHARELINK_RATE_DECAY=60
@@ -246,17 +308,21 @@ SHARELINK_PASSWORD_LIMIT_ENABLED=true
 SHARELINK_PASSWORD_LIMIT_MAX=5
 SHARELINK_PASSWORD_LIMIT_DECAY=600
 
+# File delivery
 SHARELINK_X_SENDFILE=false
 SHARELINK_X_ACCEL_REDIRECT=
 
+# Burn after reading
 SHARELINK_BURN_ENABLED=true
 SHARELINK_BURN_AUTO_MAX_CLICKS=true
 SHARELINK_BURN_STRATEGY=revoke
 SHARELINK_BURN_FLAG_KEY=burn_after_reading
 
+# Scheduling
 SHARELINK_SCHEDULE_PRUNE=true
 SHARELINK_SCHEDULE_PRUNE_EXPRESSION="0 3 * * *"
 
+# Observability
 SHARELINK_OBSERVABILITY_ENABLED=true
 SHARELINK_OBSERVABILITY_LOG=true
 SHARELINK_OBSERVABILITY_METRICS=false
