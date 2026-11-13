@@ -187,6 +187,21 @@ Content-Type: application/json
 }
 ```
 
+**Download Limit Reached (429)**
+
+Returned for file links (local path or `disk:path`) once `download_count` reaches the link's download limit (`metadata.max_downloads` or `sharelink.limits.max_downloads`). Only full downloads and `Range` requests starting at byte 0 are counted; `HEAD` requests and other accesses are not. See [[Configuration]].
+```http
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/json
+
+{
+    "status": 429,
+    "code": "sharelink.download_limit_reached",
+    "title": "Download limit reached",
+    "detail": "This link has reached its maximum number of downloads."
+}
+```
+
 **Rate Limited (429)**
 ```http
 HTTP/1.1 429 Too Many Requests
@@ -321,6 +336,7 @@ All requests go through comprehensive validation:
 7. **IP Filtering**: Must pass allow/deny rules
 8. **Rate Limiting**: Must not exceed rate limits
 9. **Password**: Must match if protected
+10. **Download Limit** (file links only): Must not exceed max downloads
 
 ### Security Headers
 Response includes security headers:
@@ -374,6 +390,7 @@ All errors follow a consistent JSON structure:
 | `sharelink.ip_denied` | 403 | IP address not allowed |
 | `sharelink.invalid` | 410 | Link expired, revoked, or not found |
 | `sharelink.limit_reached` | 429 | Maximum clicks exceeded |
+| `sharelink.download_limit_reached` | 429 | Maximum file downloads exceeded |
 | `sharelink.rate_limited` | 429 | Rate limit exceeded |
 | `validation.failed` | 422 | Request validation failed |
 

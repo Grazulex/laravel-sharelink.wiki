@@ -42,6 +42,7 @@ php artisan sharelink:create "private:documents/report.pdf" --expires=6
 
 - `--expires=HOURS` : Expiration in hours from now
 - `--max-clicks=INT` : Maximum number of clicks allowed
+- `--max-downloads=INT` : Maximum number of actual file downloads, counted separately from clicks (`0` = unlimited, overrides the global default)
 - `--password=SECRET` : Password protection (will be bcrypt hashed)
 - `--metadata='{"key":"value"}'` : JSON metadata
 - `--burn` : Burn after reading (auto-revoke after first access)

@@ -128,6 +128,41 @@ $signedUrl = app(ShareLinkManager::class)->signedUrl($link, 30);
 
 ## Limits and Security
 
+### Download limit (views vs downloads)
+
+Two counters are kept per link:
+
+- `click_count` counts every successful access (views, previews, redirects, downloads) and is limited by `max_clicks`.
+- `download_count` counts only actual file deliveries (local files and `disk:path` resources) and is limited by `max_downloads`.
+
+```php
+'limits' => [
+    // Default download limit for every link (null or 0 = unlimited)
+    'max_downloads' => env('SHARELINK_MAX_DOWNLOADS', null),
+],
+```
+
+What counts as a download:
+
+- a full `GET` of a file (including X-Sendfile / X-Accel-Redirect delivery);
+- a `Range` request starting at byte 0 (later chunks of the same transfer are not counted again).
+
+What does **not** count: `HEAD` requests, `Range` requests that do not start at byte 0, route redirects and model previews.
+
+Once the limit is reached, file requests are answered with `429` and the code `sharelink.download_limit_reached`. Rejected requests do not increment either counter. Leave `max_clicks` empty and set a download limit if previews must not consume the link.
+
+#### Per-link override via metadata
+```php
+$link = ShareLink::create('/file.pdf')
+    ->maxDownloads(3)          // stored as metadata.max_downloads
+    ->generate();
+
+// 0 disables the global default for this link
+$link = ShareLink::create('/file.pdf')->maxDownloads(0)->generate();
+```
+
+> Existing installations need the `download_count` column, see [[Install]] (upgrading). Without it, downloads are not counted and the download limit is not enforced; everything else keeps working.
+
 ### Per-token rate limiting
 ```php
 'limits' => [
@@ -300,6 +335,7 @@ SHARELINK_SIGNED_REQUIRED=false
 SHARELINK_SIGNED_TTL=15
 
 # Rate limiting and security
+SHARELINK_MAX_DOWNLOADS=
 SHARELINK_RATE_ENABLED=false
 SHARELINK_RATE_MAX=60
 SHARELINK_RATE_DECAY=60

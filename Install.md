@@ -57,6 +57,7 @@ The migration creates the `share_links` table with columns:
 - `expires_at` (nullable timestamp)
 - `max_clicks` (nullable integer)
 - `click_count` (integer, default 0)
+- `download_count` (integer, default 0 - actual file downloads, see [[Configuration]])
 - `first_access_at`, `last_access_at` (audit timestamps)
 - `last_ip` (string 45 characters for IPv6)
 - `revoked_at` (nullable timestamp)
@@ -65,6 +66,17 @@ The migration creates the `share_links` table with columns:
 - `created_at`, `updated_at`
 
 > **Note**: The `created_by` column is only created when user tracking is enabled via `SHARELINK_USER_TRACKING_ENABLED=true`. The column type (bigint, uuid, char) adapts to your configuration.
+
+### Upgrading: add the `download_count` column
+
+If your `share_links` table was created before the download counter existed, publish and run the upgrade migration (do not re-publish `sharelink-migrations`, which would duplicate the table creation):
+
+```bash
+php artisan vendor:publish --tag=sharelink-migrations-download-count
+php artisan migrate
+```
+
+The migration is a no-op when the column already exists. Until it runs, links keep working: downloads are simply not counted and `max_downloads` is not enforced.
 
 ### 3. Configure scheduler (optional)
 

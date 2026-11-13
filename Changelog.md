@@ -2,6 +2,9 @@
 
 All notable changes to Laravel ShareLink are documented here following [Semantic Versioning](https://semver.org/).
 
+## [v1.6.0] - 2026-11-13
+- Feature: add separate download counter and max_downloads limit (#19)
+
 ## [v1.1.0] - 2025-08-20 - Migration Fix
 
 ### Fixed
