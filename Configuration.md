@@ -257,6 +257,19 @@ $link = ShareLink::create('/file.pdf')->burnAfterReading()->generate();
 $link = ShareLink::create('/file.pdf')->maxClicks(1)->generate();
 ```
 
+## Owner Notifications
+
+Opt-in notifications for first access, reached limits and missed deadlines:
+
+```env
+SHARELINK_NOTIFICATIONS_ENABLED=true
+SHARELINK_NOTIFICATIONS_TO=owner@example.com
+SHARELINK_SCHEDULE_NOTIFY_MISSED=true
+SHARELINK_SCHEDULE_NOTIFY_MISSED_EXPRESSION="0 * * * *"
+```
+
+See the `notifications` section of `config/sharelink.php` and [[Events]] for details.
+
 ## Automatic Cleanup (Scheduler)
 
 ```php

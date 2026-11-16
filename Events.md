@@ -156,7 +156,38 @@ class AuditShareLinkActivity
 }
 ```
 
-### Notifications
+### Built-in owner notifications
+The package can notify the link owner without any custom listener. It is opt-in:
+
+```php
+// config/sharelink.php
+'notifications' => [
+    'enabled' => env('SHARELINK_NOTIFICATIONS_ENABLED', false),
+    'channels' => ['mail'],
+    'to' => env('SHARELINK_NOTIFICATIONS_TO', null), // fallback email
+    'owner_model' => null, // defaults to auth.providers.users.model
+    'events' => [
+        'first_access' => true,
+        'limit_reached' => true,
+        'deadline_missed' => true,
+    ],
+],
+```
+
+Notifications sent (classes in `Grazulex\ShareLink\Notifications`):
+
+- `ShareLinkAccessed` on the first access, and when the click limit (`max_clicks`) or the download limit (`max_downloads`) is reached. Its `reason` is `first_access`, `click_limit` or `download_limit`.
+- `ShareLinkDeadlineMissed` when a link passed `expires_at` without any access and was not revoked. It is sent by the `sharelink:notify-missed` command, which is scheduled hourly when notifications are enabled (see `schedule.notify_missed` in the config). Each link is notified once (`metadata.deadline_missed_notified_at`). Run it more often than `sharelink:prune`, since pruned links can no longer be notified.
+
+Recipient resolution, in order:
+
+1. `metadata.notify`: an email address, or `false` to opt this link out.
+2. The user referenced by `created_by` (requires user tracking), if the model is notifiable.
+3. `notifications.to`.
+
+If no recipient is found, nothing is sent.
+
+### Notifications (custom listener)
 Send alerts for sensitive link activities:
 
 ```php

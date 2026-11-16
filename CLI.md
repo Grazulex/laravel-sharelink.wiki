@@ -108,6 +108,14 @@ php artisan sharelink:revoke abc123xyz789
 
 The link will be immediately revoked (sets `revoked_at` timestamp) and will no longer be accessible.
 
+## Notify Missed Deadlines
+
+```bash
+php artisan sharelink:notify-missed
+```
+
+Notifies the owner of each link that passed its expiration without any access and was not revoked. Each link is notified once. Requires `sharelink.notifications.enabled`; scheduled hourly by default (`SHARELINK_SCHEDULE_NOTIFY_MISSED`, `SHARELINK_SCHEDULE_NOTIFY_MISSED_EXPRESSION`). See [[Events]] for recipient resolution.
+
 ## Prune Expired/Revoked Links
 
 Clean up expired and revoked links from the database:

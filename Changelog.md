@@ -2,6 +2,9 @@
 
 All notable changes to Laravel ShareLink are documented here following [Semantic Versioning](https://semver.org/).
 
+## [v1.7.0] - 2026-11-16
+- Feature: add owner notifications for share link events (#21)
+
 ## [v1.6.0] - 2026-11-13
 - Feature: add separate download counter and max_downloads limit (#19)
 
