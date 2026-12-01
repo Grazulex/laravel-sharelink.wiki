@@ -37,7 +37,7 @@
 ### 📊 Audit & Observability
 - **Usage tracking**: click counters, access timestamps, IPs
 - **Optional logging**: events without PII
-- **Metrics**: hooks for monitoring systems
+- **Metrics**: built-in cache or log counters, or your own sink for monitoring systems
 
 ## Compatibility
 - **Laravel**: 11.x, 12.x (via illuminate/support)

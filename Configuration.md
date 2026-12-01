@@ -297,7 +297,15 @@ php artisan sharelink:prune --days=7
 'observability' => [
     'enabled' => env('SHARELINK_OBSERVABILITY_ENABLED', true),
     'log' => env('SHARELINK_OBSERVABILITY_LOG', true),         // Laravel logs
-    'metrics' => env('SHARELINK_OBSERVABILITY_METRICS', false), // Metrics hooks
+    'metrics' => env('SHARELINK_OBSERVABILITY_METRICS', false), // Metrics
+    'sink' => [
+        'driver' => env('SHARELINK_METRICS_DRIVER', 'cache'),       // cache, log, null or a class name
+        'cache_store' => env('SHARELINK_METRICS_CACHE_STORE', null), // null = default cache store
+        'prefix' => env('SHARELINK_METRICS_PREFIX', 'sharelink:metrics:'),
+        'ttl' => env('SHARELINK_METRICS_TTL', null),                 // seconds, null = forever
+        'log_channel' => env('SHARELINK_METRICS_LOG_CHANNEL', null), // null = default log channel
+        'log_level' => env('SHARELINK_METRICS_LOG_LEVEL', 'info'),
+    ],
 ],
 ```
 
@@ -310,20 +318,65 @@ php artisan sharelink:prune --days=7
 // - ShareLinkExpired
 ```
 
-### Custom metrics
+### Metrics
+
+When `SHARELINK_OBSERVABILITY_METRICS=true`, these counters are incremented:
+
+| Metric | Tags |
+|--------|------|
+| `sharelink.created` | `has_password` (0/1) |
+| `sharelink.accessed` | – |
+| `sharelink.revoked` | – |
+| `sharelink.expired` | – |
+
+The sink that receives them is selected by `observability.sink.driver`:
+
+- **`cache`** (default): `Grazulex\ShareLink\Metrics\CacheMetricsSink` keeps counters in the cache. Each counter has a total key (`sharelink:metrics:sharelink.created`) and, when tags are given, a key per tag set (`sharelink:metrics:sharelink.created{has_password=1}`). Gauges keep the last value; timings keep a count, a total and the last duration. Use a persistent store (redis, database, file) so counters survive between requests; the `array` store only lives for one request.
+- **`log`**: `Grazulex\ShareLink\Metrics\LogMetricsSink` writes one `ShareLink metric` entry per metric (`metric`, `type`, `value`, `tags`) to `log_channel` at `log_level`.
+- **`null`**: metrics are discarded.
+- **a class name**: any class implementing `MetricsSink`, resolved from the container.
+
+```env
+SHARELINK_OBSERVABILITY_METRICS=true
+SHARELINK_METRICS_DRIVER=cache
+SHARELINK_METRICS_CACHE_STORE=redis
+```
+
+#### Reading the cache counters
+```php
+use Grazulex\ShareLink\Contracts\MetricsSink;
+use Grazulex\ShareLink\Metrics\CacheMetricsSink;
+
+$sink = app(MetricsSink::class);
+
+if ($sink instanceof CacheMetricsSink) {
+    $sink->get('sharelink.accessed');                      // e.g. 42 (null if never recorded)
+    $sink->get('sharelink.created', ['has_password' => 1]);
+    $sink->timings('my.timing');                           // ['count' => .., 'total_ms' => .., 'avg_ms' => .., 'last_ms' => ..]
+}
+```
+
+### Custom metrics sink
 ```php
 // Implement MetricsSink for your monitoring systems
 use Grazulex\ShareLink\Contracts\MetricsSink;
 
 class PrometheusMetrics implements MetricsSink
 {
-    public function increment(string $metric, array $tags = []): void
+    public function increment(string $metric, int $value = 1, array $tags = []): void
     {
         // Your Prometheus/InfluxDB/etc. implementation
     }
-}
 
-// Register in a service provider
+    public function gauge(string $metric, float|int $value, array $tags = []): void {}
+
+    public function timing(string $metric, float|int $ms, array $tags = []): void {}
+}
+```
+
+Either set `SHARELINK_METRICS_DRIVER="App\Metrics\PrometheusMetrics"`, or bind it in a service provider. An application binding always takes precedence over the configured driver:
+
+```php
 $this->app->bind(MetricsSink::class, PrometheusMetrics::class);
 ```
 
@@ -375,6 +428,12 @@ SHARELINK_SCHEDULE_PRUNE_EXPRESSION="0 3 * * *"
 SHARELINK_OBSERVABILITY_ENABLED=true
 SHARELINK_OBSERVABILITY_LOG=true
 SHARELINK_OBSERVABILITY_METRICS=false
+SHARELINK_METRICS_DRIVER=cache  # Options: cache, log, null, or a MetricsSink class
+SHARELINK_METRICS_CACHE_STORE=
+SHARELINK_METRICS_PREFIX="sharelink:metrics:"
+SHARELINK_METRICS_TTL=
+SHARELINK_METRICS_LOG_CHANNEL=
+SHARELINK_METRICS_LOG_LEVEL=info
 ```
 
 > **Next steps:** See [[Security]] for security best practices or [[API]] for advanced usage.
