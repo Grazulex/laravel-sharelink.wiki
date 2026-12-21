@@ -2,6 +2,9 @@
 
 All notable changes to Laravel ShareLink are documented here following [Semantic Versioning](https://semver.org/).
 
+## [v1.10.4] - 2026-12-21
+- Internal: development dependency policy maintenance (no change for package users)
+
 ## [v1.9.0] - 2026-12-01
 - Feature: add default cache and log metrics sinks (#22)
 
